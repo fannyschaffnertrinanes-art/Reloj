@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Fanny v12</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;color:#fff;font-family:Arial,sans-serif;overflow:hidden}
+body{display:flex;justify-content:center;align-items:center}
+.container{width:100vw;height:100vh;padding:4vw;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:4vw}
+.left{border-right:3px solid #333;padding-right:4vw;display:flex;flex-direction:column;justify-content:center}
+.right{display:flex;flex-direction:column;justify-content:center}
+#day{font-size:10vw;font-weight:900;text-transform:uppercase;line-height:.9}
+#date{margin-top:2vh;font-size:4vw;color:#ffe45c;font-weight:800}
+#time{margin-top:4vh;font-size:18vw;font-weight:900;line-height:.9}
+.card{border-top:3px solid #444;padding-top:2vh;margin-top:3vh}
+.tag{display:inline-block;padding:1vh 2vw;border-radius:16px;font-size:2.4vw;font-weight:900;color:#000;margin-bottom:2vh;text-transform:uppercase}
+.yellow{background:#ffe45c}.green{background:#9be36d}.blue{background:#8fd0ff}.orange{background:#ffc34a}
+.row{display:flex;gap:2vw;align-items:center}
+.icon{font-size:6vw;min-width:7vw;text-align:center}
+.bigTitle{font-size:6vw;font-weight:900;line-height:1}
+.bigHour{font-size:6vw;color:#ffe45c;font-weight:900;margin-top:1vh}
+.title{font-size:3.5vw;font-weight:900}.subtitle{font-size:2.8vw;color:#ffe45c;font-weight:800;margin-top:.5vh}.detail{font-size:2.2vw;color:#ccc;margin-top:.5vh}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:1.5vw;margin-top:3vh}
+.mediaButton{display:flex;align-items:center;justify-content:center;gap:1vw;text-decoration:none;color:#000;font-weight:900;font-size:2.7vw;border-radius:20px;padding:2vh 1vw;min-height:9vh}
+.radioBtn{background:#9be36d}.spotifyBtn{background:#8fd0ff}
+#status{position:fixed;bottom:1vh;left:4vw;right:4vw;border-top:1px solid #333;padding-top:.8vh;font-size:1.5vw;color:#999}
+@media (orientation:portrait){
+.container{grid-template-columns:1fr}.left{border-right:none;border-bottom:3px solid #333;padding-right:0;padding-bottom:3vh}
+#day{font-size:15vw}#date{font-size:6vw}#time{font-size:24vw}.tag{font-size:4vw}.icon{font-size:10vw}.bigTitle{font-size:8vw}.bigHour{font-size:8vw}.title{font-size:5vw}.subtitle{font-size:4vw}.detail{font-size:3vw}
+.buttons{grid-template-columns:1fr;gap:1.5vh}.mediaButton{font-size:5vw;min-height:8vh}#status{font-size:2.5vw}
+}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body onclick="speakInfo()">
+<div class="container">
+<section class="left">
+<div id="day">...</div>
+<div id="date">...</div>
+<div id="time">--:--</div>
+<div class="card">
+<div class="tag yellow">Parque del Plata</div>
+<div class="row">
+<div id="weatherIcon" class="icon">☀️</div>
+<div>
+<div id="weatherTitle" class="title">Cargando clima...</div>
+<div id="weatherSub" class="subtitle"></div>
+<div id="weatherDetail" class="detail"></div>
+</div>
+</div>
+</div>
+</section>
+<section class="right">
+<div id="agenda"></div>
+<div class="buttons" onclick="event.stopPropagation();">
+<a class="mediaButton radioBtn" href="https://enperspectiva.uy/radio-en-vivo/" target="_blank">📻 Radio en vivo</a>
+<a class="mediaButton spotifyBtn" href="https://open.spotify.com/playlist/37i9dQZF1DZ06evO1U6P8k" target="_blank">🎵 Música</a>
+</div>
+</section>
+</div>
+<div id="status">Iniciando...</div>
+<script>
+const CALENDAR_URL="https://script.google.com/macros/s/AKfycbwsqviH720DoL7SiiTJfGLKjwt0nYy9Vq02cECyq13NyzY50b8QZIX5T-CZobFasmy7Kg/exec";
+const LAT=-34.7604;
+const LON=-55.7142;
+const days=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const months=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+let events=[];
+let weatherSpeech="";
+function d(n){return String(n).padStart(2,"0")}
+function status(t){document.getElementById("status").innerHTML=t}
+function updateClock(){
+const now=new Date();
+document.getElementById("day").innerHTML=days[now.getDay()].toUpperCase();
+document.getElementById("date").innerHTML=now.getDate()+" de "+months[now.getMonth()]+" de "+now.getFullYear();
+document.getElementById("time").innerHTML=d(now.getHours())+":"+d(now.getMinutes());
+}
+function weatherCode(code){
+const map={
+0:["☀️","Despejado"],1:["🌤️","Mayormente despejado"],2:["⛅","Parcialmente nublado"],3:["☁️","Nublado"],
+45:["🌫️","Niebla"],48:["🌫️","Niebla"],51:["🌦️","Llovizna"],53:["🌦️","Llovizna"],55:["🌧️","Llovizna intensa"],
+61:["🌧️","Lluvia"],63:["🌧️","Lluvia"],65:["🌧️","Lluvia intensa"],80:["🌦️","Chaparrones"],81:["🌧️","Chaparrones"],
+82:["⛈️","Chaparrones fuertes"],95:["⛈️","Tormenta"],96:["⛈️","Tormenta con granizo"],99:["⛈️","Tormenta fuerte"]
+};
+return map[code]||["🌡️","Clima"];
+}
+async function loadWeather(){
+try{
+const url="https://api.open-meteo.com/v1/forecast?latitude="+LAT+"&longitude="+LON+"&current=temperature_2m,apparent_temperature,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=America%2FMontevideo";
+const r=await fetch(url);
+const data=await r.json();
+const current=data.current;
+const daily=data.daily;
+const desc=weatherCode(current.weather_code);
+const tomorrow=weatherCode(daily.weather_code[1]);
+const temp=Math.round(current.temperature_2m);
+const sens=Math.round(current.apparent_temperature);
+const minTomorrow=Math.round(daily.temperature_2m_min[1]);
+const maxTomorrow=Math.round(daily.temperature_2m_max[1]);
+const rainTomorrow=daily.precipitation_probability_max[1];
+document.getElementById("weatherIcon").innerHTML=desc[0];
+document.getElementById("weatherTitle").innerHTML=temp+"°C — "+desc[1];
+document.getElementById("weatherSub").innerHTML="Sensación "+sens+"°C";
+document.getElementById("weatherDetail").innerHTML="Mañana "+tomorrow[1]+" "+minTomorrow+"°/"+maxTomorrow+"° · Lluvia "+rainTomorrow+"%";
+weatherSpeech="Ahora "+temp+" grados y "+desc[1]+". Mañana "+tomorrow[1]+".";
+status("Clima actualizado");
+}catch(err){
+document.getElementById("weatherIcon").innerHTML="⚠️";
+document.getElementById("weatherTitle").innerHTML="No se pudo cargar el clima";
+document.getElementById("weatherSub").innerHTML="Revisar conexión";
+document.getElementById("weatherDetail").innerHTML="";
+status("Error clima");
+}
+}
+function limpiarGrupo(grupo){
+if(!grupo) return "";
+const g=String(grupo).toLowerCase();
+if(g.includes("próximo") || g.includes("proximo")) return "";
+return grupo;
+}
+
+function renderAgenda(){
+const ag=document.getElementById("agenda");
+
+if(!events.length){
+ag.innerHTML='<div class="card"><div class="tag blue">Agenda</div><div class="row"><div class="icon">✅</div><div><div class="title">No hay nada pendiente por ahora</div></div></div></div>';
+return;
+}
+
+ag.innerHTML="";
+
+events.forEach(function(e,i){
+const dia=limpiarGrupo(e.grupo);
+const diaHora=(dia?dia+" · ":"")+(e.hora||"");
+
+if(i===0){
+ag.innerHTML+='<div class="card"><div class="row"><div class="icon">🔔</div><div><div class="bigTitle">'+(e.titulo||"Evento")+'</div><div class="bigHour">'+diaHora+'</div><div class="detail">'+(e.extra||"")+'</div></div></div></div>';
+}else{
+ag.innerHTML+='<div class="card"><div class="row"><div class="icon">🔔</div><div><div class="title">'+(e.titulo||"Evento")+'</div><div class="subtitle">'+diaHora+'</div><div class="detail">'+(e.extra||"")+'</div></div></div></div>';
+}
+});
+}
+
+window.recibirAgenda=function(data){
+if(data&&data.eventos){events=data.eventos;renderAgenda();status("Agenda actualizada")}
+else{status("Agenda sin respuesta")}
+}
+function loadCalendar(){
+const old=document.getElementById("jsonp");
+if(old)old.remove();
+const s=document.createElement("script");
+s.id="jsonp";
+s.src=CALENDAR_URL+"?callback=recibirAgenda&t="+Date.now();
+document.body.appendChild(s);
+}
+function speak(text){
+if(!("speechSynthesis" in window)){status("No hay voz disponible");return}
+try{
+window.speechSynthesis.cancel();
+const u=new SpeechSynthesisUtterance(text);
+u.lang="es-UY";
+u.rate=0.85;
+u.pitch=1;
+speechSynthesis.speak(u);
+status("Leyendo información");
+}catch(err){status("Error de voz")}
+}
+function speakInfo(){
+let text="Hoy es "+document.getElementById("day").innerHTML.toLowerCase()+". Son las "+document.getElementById("time").innerHTML+". El clima es "+weatherSpeech+".";
+if(events.length){text+=" Próximo evento: "+events[0].titulo+", a las "+events[0].hora+"."}
+else{text+=" No hay nada pendiente por ahora."}
+speak(text);
+}
+updateClock();
+loadWeather();
+loadCalendar();
+renderAgenda();
+setInterval(updateClock,1000);
+setInterval(loadWeather,15*60*1000);
+setInterval(loadCalendar,60*1000);
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function() {
+    navigator.serviceWorker.register("service-worker.js").catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
